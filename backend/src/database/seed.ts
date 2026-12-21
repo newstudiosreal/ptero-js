@@ -416,6 +416,55 @@ const MINECRAFT_EGGS: EggSeedDefinition[] = [
             },
         ],
     },
+    {
+        name: 'Velocity',
+        softwareType: 'velocity',
+        description: 'Modern Minecraft proxy by PaperMC: connect Lobby, Roleplay and other backend servers behind one address.',
+        startup: 'java -Xms128M -Xmx{{SERVER_MEMORY}}M -XX:+UseG1GC -XX:G1HeapRegionSize=4M -XX:+UnlockExperimentalVMOptions -XX:+ParallelRefProcEnabled -XX:+AlwaysPreTouch -XX:MaxInlineLevel=15 -jar {{SERVER_JARFILE}}',
+        dockerImages: {
+            'Java 25': 'java:25',
+            'Java 21': 'java:21',
+            'Java 17': 'java:17',
+            'Auto Detect': 'java:auto',
+        },
+        configFiles: {
+            'velocity.toml': {
+                parser: 'file',
+                find: { bind: '0.0.0.0:{{server.build.default.port}}' },
+            },
+        },
+        configStartup: { done: 'Done (' },
+        configStop: 'end',
+        variables: [
+            {
+                name: 'Velocity Version',
+                description: 'Velocity version to download from PaperMC (e.g. 3.4.0 or latest for the newest stable).',
+                env_variable: 'MINECRAFT_VERSION',
+                default_value: 'latest',
+                user_viewable: true,
+                user_editable: true,
+                rules: 'nullable|string|max:20',
+            },
+            {
+                name: 'Server Jar File',
+                description: 'The name of the Velocity jarfile to run the proxy with.',
+                env_variable: 'SERVER_JARFILE',
+                default_value: 'velocity.jar',
+                user_viewable: true,
+                user_editable: true,
+                rules: 'required|regex:/^([\\w\\d._-]+)(\\.jar)$/',
+            },
+            {
+                name: 'Build Number',
+                description: 'The Velocity build number to download (or latest).',
+                env_variable: 'BUILD_NUMBER',
+                default_value: 'latest',
+                user_viewable: true,
+                user_editable: true,
+                rules: 'nullable|string|max:20',
+            },
+        ],
+    },
 ];
 
 export async function runSeeders(): Promise<void> {
@@ -475,7 +524,7 @@ export async function runSeeders(): Promise<void> {
             crypto.randomUUID(),
             'support@pterodactyl.io',
             'Minecraft',
-            'Minecraft - the classic game from Mojang. Run Vanilla, Paper, Purpur, Spigot, Fabric, Forge, NeoForge, or Folia.',
+            'Minecraft - the classic game from Mojang. Run Vanilla, Paper, Purpur, Spigot, Fabric, Forge, NeoForge, Folia, or the Velocity proxy.',
         ]);
         nest = { id: res.insertId };
     }
