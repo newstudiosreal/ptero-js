@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { writeServerProperties } from './software';
+import { isProxySoftware, writeServerProperties, writeVelocityToml } from './software';
 
 test('writeServerProperties writes chunk and join performance defaults for new servers', () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ptero-props-'));
@@ -53,6 +53,37 @@ test('writeServerProperties preserves user settings and skips unchanged rewrites
         writeServerProperties(tmpDir, 25570, 'My Server');
         const afterStat = fs.statSync(propsPath);
         assert.equal(afterStat.mtimeMs, beforeStat.mtimeMs);
+    } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+});
+
+test('isProxySoftware identifies Velocity only', () => {
+    assert.equal(isProxySoftware('velocity'), true);
+    assert.equal(isProxySoftware('paper'), false);
+});
+
+test('writeVelocityToml generates proxy config with forwarding secret and backends', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ptero-velocity-'));
+    try {
+        writeVelocityToml(tmpDir, 25565, 'Canyon Proxy');
+        const toml = fs.readFileSync(path.join(tmpDir, 'velocity.toml'), 'utf8');
+        assert.match(toml, /^bind = "0\.0\.0\.0:25565"$/m);
+        assert.match(toml, /^online-mode = true$/m);
+        assert.match(toml, /^player-info-forwarding-mode = "modern"$/m);
+        assert.match(toml, /^lobby = "127\.0\.0\.1:25566"$/m);
+        assert.match(toml, /^roleplay = "127\.0\.0\.1:25567"$/m);
+        const secret = fs.readFileSync(path.join(tmpDir, 'forwarding.secret'), 'utf8').trim();
+        assert.ok(secret.length >= 32);
+        assert.equal(fs.existsSync(path.join(tmpDir, 'server.properties')), false);
+        assert.equal(fs.existsSync(path.join(tmpDir, 'eula.txt')), false);
+
+        // Existing config preserved, only bind realigned; secret unchanged.
+        writeVelocityToml(tmpDir, 25570, 'Other Name');
+        const updated = fs.readFileSync(path.join(tmpDir, 'velocity.toml'), 'utf8');
+        assert.match(updated, /^bind = "0\.0\.0\.0:25570"$/m);
+        assert.match(updated, /motd = "Canyon Proxy"/);
+        assert.equal(fs.readFileSync(path.join(tmpDir, 'forwarding.secret'), 'utf8').trim(), secret);
     } finally {
         fs.rmSync(tmpDir, { recursive: true, force: true });
     }
