@@ -5,7 +5,14 @@ import path from 'node:path';
 import { config } from '../config/index';
 import { db } from '../database/connection';
 import { ensureJavaRuntime } from '../minecraft/java';
-import { installMinecraftServer, SupportedSoftware, writeEulaFile, writeServerProperties } from '../minecraft/software';
+import {
+    installMinecraftServer,
+    isProxySoftware,
+    SupportedSoftware,
+    writeEulaFile,
+    writeServerProperties,
+    writeVelocityToml,
+} from '../minecraft/software';
 import { logger } from '../utils/logger';
 import { buildSafeServerJavaArgs } from '../utils/startup';
 
@@ -468,10 +475,15 @@ class ServerProcessManager {
             throw new Error(errMsg);
         }
 
-        // Ensure server.properties & eula.txt match allocation & EULA
-        writeServerProperties(serverDir, server.primary_port || 25565, server.name);
-        if (!fs.existsSync(path.join(serverDir, 'eula.txt'))) {
-            writeEulaFile(serverDir, true);
+        // Ensure config matches allocation: velocity.toml for proxies,
+        // server.properties & eula.txt for backend game servers.
+        if (isProxySoftware(server.software_type || '')) {
+            writeVelocityToml(serverDir, server.primary_port || 25565, server.name);
+        } else {
+            writeServerProperties(serverDir, server.primary_port || 25565, server.name);
+            if (!fs.existsSync(path.join(serverDir, 'eula.txt'))) {
+                writeEulaFile(serverDir, true);
+            }
         }
 
         // Auto-install server software if JAR does not exist yet
