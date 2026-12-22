@@ -3,6 +3,9 @@ import fs from 'node:fs';
 import bcrypt from 'bcryptjs';
 import { NextFunction, Request, Response, Router } from 'express';
 import jwt from 'jsonwebtoken';
+import multer from 'multer';
+import path from 'node:path';
+import { extractBackupArchive } from '../backups/backupImport';
 import {
     createServerBackup,
     deleteServerBackup,
@@ -820,6 +823,41 @@ router.post('/servers/:server/backups', requireServerAccess('backup.create'), as
         properties: { name },
     });
     res.json(transformBackup(backup));
+});
+
+// Import backup caricato dall'utente (.zip/.tar.gz): richiede backup.restore,
+// server fermo, conferma esplicita; crea backup di sicurezza pre-import.
+const backupImportUpload = multer({
+    storage: multer.diskStorage({
+        destination: (_req, _file, cb) => {
+            const dir = path.join(config.paths.storageDir, '.backup-import-tmp');
+            fs.mkdirSync(dir, { recursive: true }); cb(null, dir);
+        },
+        filename: (_req, file, cb) => cb(null, `${Date.now()}-${Math.random().toString(36).slice(2)}${file.originalname.toLowerCase().endsWith('.tar.gz') ? '.tar.gz' : path.extname(file.originalname).toLowerCase()}`),
+    }),
+    limits: { fileSize: Number(process.env.BACKUP_IMPORT_MAX_MB || 2048) * 1024 * 1024, files: 1 },
+});
+router.post('/servers/:server/backups/import', requireServerAccess('backup.restore'), backupImportUpload.single('backup'), async (req: Request, res: Response) => {
+    const server = req.server!;
+    const file = (req as any).file as Express.Multer.File | undefined;
+    const cleanup = () => { if (file) fs.rmSync(file.path, { force: true }); };
+    try {
+        if (!file) { res.status(400).json(formatApiError(400, 'BadRequestHttpException', 'Nessun file caricato.')); return; }
+        if (!/\.(zip|tar\.gz|tgz)$/i.test(file.originalname)) { res.status(400).json(formatApiError(400, 'BadRequestHttpException', 'Formato non supportato: usa .zip o .tar.gz')); return; }
+        if (String(req.body?.confirm) !== 'true') { res.status(400).json(formatApiError(400, 'BadRequestHttpException', 'Conferma richiesta: i file del server verranno sovrascritti.')); return; }
+        if (processManager.getState(server.uuid) !== 'offline') { res.status(409).json(formatApiError(409, 'ServerRunningException', 'Ferma il server prima di importare un backup.')); return; }
+        // Backup di sicurezza dello stato attuale (best effort).
+        let safety: any = null;
+        try {
+            safety = await createServerBackup({ serverId: server.id, serverUuid: server.uuid, name: `Pre-import ${new Date().toISOString()}`, ignoredFiles: '', isLocked: false });
+        } catch { /* prosegue comunque */ }
+        const dest = fileManager.getServerRoot(server.uuid);
+        const result = await extractBackupArchive(file.path, dest);
+        await logActivity({ event: 'server:backup.import', ip: req.ip, actorId: req.user!.id, subjectType: 'server', subjectId: server.id, properties: { name: file.originalname, files: result.files } });
+        res.json({ ok: true, files: result.files, bytes: result.bytes, safety_backup: safety ? transformBackup(safety) : null });
+    } catch (err) {
+        res.status(400).json(formatApiError(400, 'BackupImportException', (err as Error).message));
+    } finally { cleanup(); }
 });
 
 router.get('/servers/:server/backups/:backup', requireServerAccess('backup.read'), async (req: Request, res: Response) => {

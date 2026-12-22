@@ -18,6 +18,7 @@ import { startScheduler, stopScheduler } from './backend/src/scheduler/scheduler
 import { browserManager } from './backend/src/services/browserManager';
 import { playitManager } from './backend/src/services/playitManager';
 import { logger } from './backend/src/utils/logger';
+import { startSftpServer } from './backend/src/sftp/sftpServer';
 import { attachWebSocketServer } from './backend/src/websocket/wsServer';
 
 async function bootstrap() {
@@ -128,6 +129,8 @@ async function bootstrap() {
     processManager.startMonitor();
     startScheduler();
 
+    const sftpServer = startSftpServer();
+
     httpServer.listen(config.port, '0.0.0.0', () => {
         logger.info(`Pterodactyl Node.js Panel listening on http://0.0.0.0:${config.port}`, {
             db: db.getDriver(),
@@ -142,6 +145,7 @@ async function bootstrap() {
         await processManager.stopAllServers();
         await playitManager.stopAllFallbackProcesses();
         httpServer.close();
+        sftpServer?.close();
         await db.close();
         process.exit(0);
     };

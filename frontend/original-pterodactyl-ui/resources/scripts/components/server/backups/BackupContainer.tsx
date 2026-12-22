@@ -3,6 +3,7 @@ import Spinner from '@/components/elements/Spinner';
 import useFlash from '@/plugins/useFlash';
 import Can from '@/components/elements/Can';
 import CreateBackupButton from '@/components/server/backups/CreateBackupButton';
+import ImportBackupButton from '@/components/server/backups/ImportBackupButton';
 import FlashMessageRender from '@/components/FlashMessageRender';
 import BackupRow from '@/components/server/backups/BackupRow';
 import tw from 'twin.macro';
@@ -66,6 +67,9 @@ const BackupContainer = () => {
                             {backups.backupCount} of {backupLimit} backups have been created for this server.
                         </p>
                     )}
+                    <Can action={'backup.restore'}>
+                        <ImportBackupButton />
+                    </Can>
                     {backupLimit > 0 && backupLimit > backups.backupCount && (
                         <CreateBackupButton css={tw`w-full sm:w-auto`} />
                     )}

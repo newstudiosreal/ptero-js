@@ -95,6 +95,12 @@ export const config = {
         seedersDir: path.resolve(ROOT_DIR, 'backend/seeders'),
     },
 
+    sftp: {
+        enabled: process.env.SFTP_ENABLED !== 'false',
+        host: process.env.SFTP_HOST || '0.0.0.0',
+        port: Number(process.env.SFTP_PORT || 2022),
+    },
+
     defaultJavaPath: process.env.DEFAULT_JAVA_PATH || '',
 
     localNode: {
