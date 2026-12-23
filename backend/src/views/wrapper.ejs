@@ -32,6 +32,7 @@
         <div id="app"></div>
         <script src="<%= mainBundleSrc %>" crossorigin="anonymous"></script>
         <% if (!isAuthRoute && playitEnabled) { %><script src="/assets/playit-panel.js?v=2" defer></script><% } %>
+        <% if (!isAuthRoute) { %><script src="/assets/backup-import-panel.js?v=1" defer></script><% } %>
         <% if (typeof activeTheme !== 'undefined' && activeTheme && activeTheme.clientJsUrl) { %><script src="<%= activeTheme.clientJsUrl %>" defer></script><% } %>
     </body>
 </html>
